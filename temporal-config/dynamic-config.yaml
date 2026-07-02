@@ -1,7 +1,15 @@
 # Temporal Dynamic Configuration
 
-# Enables the Workers > Instances tab in the Temporal UI (worker heartbeats).
+# Allows workers to send periodic heartbeats to the server.
 frontend.workerHeartbeatsEnabled:
+  - value: true
+
+# Allows clients to call ListWorkers / DescribeWorker (required by Temporal UI Workers page).
+frontend.listWorkersEnabled:
+  - value: true
+
+# Allows clients to send commands to workers via the UI.
+frontend.workerCommandsEnabled:
   - value: true
 
 # Enables the Workers > Preview tab (Worker Deployments API).
