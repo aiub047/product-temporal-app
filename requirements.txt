@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+gunicorn
+temporalio
+httpx
+oracledb
+pydantic
+pydantic-settings
+python-dotenv

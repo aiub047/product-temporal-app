@@ -1,0 +1,126 @@
+services:
+  temporal-postgres:
+    profiles: ["local-postgres"]
+    image: ${TEMPORAL_POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: ${TEMPORAL_POSTGRES_USER:?TEMPORAL_POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD:?TEMPORAL_POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${TEMPORAL_POSTGRES_DB:-temporal}
+    volumes:
+      - temporal_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - temporal_backend
+
+  temporal:
+    image: ${TEMPORAL_IMAGE:-temporalio/auto-setup:1.29.6}
+    restart: unless-stopped
+    environment:
+      DB: postgres12
+      DB_PORT: ${TEMPORAL_POSTGRES_PORT:-5432}
+      POSTGRES_SEEDS: ${TEMPORAL_POSTGRES_HOST:?TEMPORAL_POSTGRES_HOST is required}
+      POSTGRES_USER: ${TEMPORAL_POSTGRES_USER:?TEMPORAL_POSTGRES_USER is required}
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD:?TEMPORAL_POSTGRES_PASSWORD is required}
+      DEFAULT_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+    ports:
+      - "127.0.0.1:7233:7233"
+    networks:
+      - temporal_backend
+
+  temporal-ui:
+    image: ${TEMPORAL_UI_IMAGE:-temporalio/ui:2.34.0}
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:${API_PORT:-8080}
+    ports:
+      - "8233:8080"
+    networks:
+      - temporal_backend
+
+  api:
+    image: ${APP_IMAGE:-product-temporal-app:prod}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    command:
+      [
+        "gunicorn",
+        "app.api_app:app",
+        "-k",
+        "uvicorn.workers.UvicornWorker",
+        "--bind",
+        "0.0.0.0:8080",
+        "--workers",
+        "${API_WORKERS:-2}",
+        "--timeout",
+        "120",
+      ]
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-product-task-queue}
+      EXTERNAL_PRODUCT_API_BASE_URL: ${EXTERNAL_PRODUCT_API_BASE_URL:?EXTERNAL_PRODUCT_API_BASE_URL is required}
+      ORACLE_USER: ${ORACLE_USER:?ORACLE_USER is required}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?ORACLE_PASSWORD is required}
+      ORACLE_DSN: ${ORACLE_DSN:?ORACLE_DSN is required}
+      API_HOST: 0.0.0.0
+      API_PORT: 8080
+    ports:
+      - "${API_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - temporal_backend
+
+  worker:
+    image: ${APP_IMAGE:-product-temporal-app:prod}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    command: ["python", "-m", "app.worker_app"]
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-product-task-queue}
+      EXTERNAL_PRODUCT_API_BASE_URL: ${EXTERNAL_PRODUCT_API_BASE_URL:?EXTERNAL_PRODUCT_API_BASE_URL is required}
+      ORACLE_USER: ${ORACLE_USER:?ORACLE_USER is required}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?ORACLE_PASSWORD is required}
+      ORACLE_DSN: ${ORACLE_DSN:?ORACLE_DSN is required}
+    networks:
+      - temporal_backend
+
+volumes:
+  temporal_postgres_data:
+
+networks:
+  temporal_backend:
+    driver: bridge
