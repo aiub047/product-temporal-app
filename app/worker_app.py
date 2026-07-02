@@ -5,7 +5,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from temporalio.client import Client
-from temporalio.worker import Worker
+from temporalio.worker import Worker, WorkerDeploymentConfig, WorkerDeploymentVersion
 
 from app.activities import (
     create_run_activity,
@@ -37,6 +37,13 @@ async def main() -> None:
             update_run_status_activity,
         ],
         activity_executor=ThreadPoolExecutor(max_workers=20),
+        deployment_config=WorkerDeploymentConfig(
+            version=WorkerDeploymentVersion(
+                deployment_name=settings.temporal_task_queue,
+                build_id="1.0.0",
+            ),
+            use_worker_versioning=True,
+        ),
     )
     logging.info("Worker polling task queue %s", settings.temporal_task_queue)
     await worker.run()

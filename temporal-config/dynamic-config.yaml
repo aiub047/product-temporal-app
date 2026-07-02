@@ -1,4 +1,9 @@
 # Temporal Dynamic Configuration
-# Enables the Workers page in the Temporal UI to display live worker heartbeats.
+
+# Enables the Workers > Instances tab in the Temporal UI (worker heartbeats).
 frontend.workerHeartbeatsEnabled:
+  - value: true
+
+# Enables the Workers > Preview tab (Worker Deployments API).
+system.enableDeployments:
   - value: true
