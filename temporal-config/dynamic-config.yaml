@@ -1,0 +1,4 @@
+# Temporal Dynamic Configuration
+# Enables the Workers page in the Temporal UI to display live worker heartbeats.
+frontend.workerHeartbeatsEnabled:
+  - value: true

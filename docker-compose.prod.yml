@@ -34,6 +34,9 @@ services:
       POSTGRES_USER: ${TEMPORAL_POSTGRES_USER:?TEMPORAL_POSTGRES_USER is required}
       POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD:?TEMPORAL_POSTGRES_PASSWORD is required}
       DEFAULT_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamic-config/dynamic-config.yaml
+    volumes:
+      - ./temporal-config:/etc/temporal/dynamic-config:ro
     ports:
       - "127.0.0.1:7233:7233"
     networks:
